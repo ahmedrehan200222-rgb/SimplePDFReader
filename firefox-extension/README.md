@@ -1,29 +1,30 @@
 # SimplePDF Reader — Firefox Extension
 
-A Firefox WebExtension companion to the Android SimplePDFReader project. The extension lives in this folder and does not modify the Android app.
+A lightweight Firefox PDF workspace. This folder is the browser extension; it is separate from the Android application.
 
-## Current features
-- Standalone PDF workspace opened from the toolbar or keyboard shortcut.
-- Open local PDF files or enter a direct HTTP(S) PDF URL.
-- Context-menu action: open a PDF link with SimplePDF Reader.
-- Locally stored document notes and bookmarks.
+## Features in this release
+- Open the reader from the toolbar or `Alt+Shift+P`.
+- Open a local PDF file or enter a direct HTTP(S) PDF URL.
+- Open matching PDF links from the page context menu.
+- Save document-specific notes and simple reading reminders locally with Firefox storage.
 - Light/dark workspace theme and basic zoom controls.
 
 ## Install for development
-1. Open Firefox and visit `about:debugging#/runtime/this-firefox`.
-2. Choose **Load Temporary Add-on…**.
-3. Select `manifest.json` inside this folder.
+1. Extract this folder from the repository.
+2. Open `about:debugging#/runtime/this-firefox` in Firefox.
+3. Choose **Load Temporary Add-on…** and select this folder's `manifest.json`.
 
-## Important limitations in this first version
-- Firefox's built-in PDF viewer remains the default viewer. Use the PDF link context menu to open a link in this workspace; replacing the built-in viewer globally requires a separate compatibility/permissions approach.
-- PDF display is delegated to Firefox's native PDF viewer in an iframe. Some remote servers block embedding or require authentication.
-- Notes are saved locally per file/URL. True text-selection highlights, page-accurate bookmarks, document search, and a generated installable XPI are planned next.
+## Known limitations
+- The extension does not replace Firefox's built-in PDF viewer.
+- PDF rendering uses Firefox's built-in viewer in an iframe. Some remote servers block embedding or require authentication.
+- The current bookmark control saves a reading reminder; it does not capture the PDF's exact page.
+- True text-selection highlights, document search, and page-accurate bookmarks are not implemented yet.
 
-## Project structure
-- `manifest.json` — WebExtension manifest.
-- `background.js` — context menu and keyboard shortcut.
-- `popup.*` — toolbar popup.
-- `viewer.*` — reading workspace and local notes.
+## Privacy
+The extension stores notes and reading reminders in `browser.storage.local`. It does not include analytics, advertising, remote accounts, or a telemetry service. See [PRIVACY.md](PRIVACY.md).
 
-## Permissions
-Uses Firefox storage, tabs, and context menu APIs. No account or remote backend is required.
+## AMO publication
+See [AMO_SUBMISSION.md](AMO_SUBMISSION.md) for the prepared listing text, reviewer notes, and submission checklist. A developer must upload the package through the Mozilla Add-ons Developer Hub and complete Mozilla's review/signing process.
+
+## Package contents
+Upload a ZIP/XPI whose root contains `manifest.json`, `background.js`, `popup.html`, `popup.css`, `popup.js`, `viewer.html`, `viewer.css`, and `viewer.js`. Do not upload the enclosing repository folder.
