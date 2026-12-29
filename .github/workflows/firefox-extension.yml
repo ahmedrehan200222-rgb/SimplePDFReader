@@ -1,0 +1,28 @@
+name: Firefox extension validation and package
+
+on:
+  push:
+    branches: [firefox-extension]
+    paths:
+      - "firefox-extension/**"
+      - ".github/workflows/firefox-extension.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate extension
+        run: npx --yes web-ext@latest lint --source-dir firefox-extension
+      - name: Build installable package
+        run: npx --yes web-ext@latest build --source-dir firefox-extension --artifacts-dir web-ext-artifacts
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: simplepdf-reader-firefox
+          path: web-ext-artifacts/*.zip
+          if-no-files-found: error
