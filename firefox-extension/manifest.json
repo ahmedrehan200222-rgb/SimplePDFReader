@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "SimplePDF Reader",
+  "version": "1.0.0",
+  "description": "A lightweight PDF workspace for Firefox with notes, bookmarks and saved highlights.",
+  "permissions": ["storage", "tabs", "contextMenus"],
+  "host_permissions": ["<all_urls>"],
+  "action": { "default_title": "SimplePDF Reader", "default_popup": "popup.html" },
+  "background": { "scripts": ["background.js"] },
+  "commands": {
+    "open-simplepdf": {
+      "suggested_key": { "default": "Alt+Shift+P" },
+      "description": "Open SimplePDF Reader"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": { "id": "simplepdf-reader@ahmedrehan200222-rgb", "strict_min_version": "109.0" }
+  }
+}
