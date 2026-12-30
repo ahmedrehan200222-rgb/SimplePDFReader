@@ -3,3 +3,4 @@ dist
 app/vendor
 test/out
 web
+firefox/dist

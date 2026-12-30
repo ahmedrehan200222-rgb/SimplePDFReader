@@ -12,7 +12,7 @@ const rel = (p) => new URL(p, import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = WEB ? window.__WORKER_URL__ : rel('../vendor/pdf.worker.min.mjs');
 const PDF_OPTS = WEB
   ? {}
-  : { cMapUrl: rel('../vendor/cmaps/'), cMapPacked: true, standardFontDataUrl: rel('../vendor/standard_fonts/') };
+  : { isEvalSupported: false, cMapUrl: rel('../vendor/cmaps/'), cMapPacked: true, standardFontDataUrl: rel('../vendor/standard_fonts/') };
 
 const isDesktop = !!window.desktop;
 const TOOL_HINTS = {
@@ -93,6 +93,24 @@ async function openFile(file) {
   await openBytes(file.name, buf, path);
 }
 
+// فتح PDF من رابط (بتستخدمه إضافة فاير فوكس)
+async function openUrl(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    let name = 'document.pdf';
+    try {
+      const last = decodeURIComponent(new URL(url).pathname.split('/').pop() || '');
+      if (last) name = /\.pdf$/i.test(last) ? last : last + '.pdf';
+    } catch (e) {}
+    return await openBytes(name, bytes, url);
+  } catch (e) {
+    toast('تعذر تحميل الملف: ' + (e && e.message ? e.message : e));
+    return false;
+  }
+}
+
 async function openPath(p) {
   try {
     const bytes = await window.desktop.readFile(p);
@@ -133,7 +151,9 @@ function renderRecent() {
         {
           class: 'recent',
           onclick: () => {
-            if (isDesktop && r.path) {
+            if (r.path && /^https?:/i.test(r.path)) {
+              openUrl(r.path);
+            } else if (isDesktop && r.path) {
               openPath(r.path).then(() => {});
             } else {
               toast('اختار الملف من زر "فتح ملف PDF"');
@@ -934,8 +954,14 @@ window.addEventListener('beforeunload', () => {
 // ---------------------------------------------------------------- التشغيل
 syncUi();
 renderRecent();
-window.__app = { viewer, openBytes, getBook: () => book }; // للاختبار
+window.__app = { viewer, openBytes, openUrl, getBook: () => book }; // للاختبار
 if (isDesktop) {
   window.desktop.onOpenPath((p) => openPath(p));
   window.desktop.ready();
+}
+
+// داخل إضافة فاير فوكس: ?url=... بيفتح الملف على طول
+{
+  const u = new URLSearchParams(location.search).get('url');
+  if (u && /^https?:/i.test(u)) openUrl(u);
 }

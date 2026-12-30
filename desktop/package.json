@@ -10,22 +10,48 @@
     "vendor": "node scripts/copy-vendor.js",
     "web": "npm run vendor && node scripts/build-web.js",
     "start": "npm run vendor && electron .",
-    "dist": "npm run vendor && electron-builder --win --publish never"
+    "dist": "npm run vendor && electron-builder --win --publish never",
+    "firefox": "node scripts/build-firefox.js"
   },
   "devDependencies": {
     "electron": "31.7.7",
     "electron-builder": "24.13.3",
     "pdf-lib": "1.17.1",
-    "pdfjs-dist": "4.4.168"
+    "pdfjs-dist": "4.4.168",
+    "esbuild": "0.21.5"
   },
   "build": {
     "appId": "com.ahmedrehan.simplepdfreader.desktop",
     "productName": "Simple PDF Reader",
-    "files": ["main.js", "preload.js", "app/**/*", "package.json"],
-    "directories": { "output": "dist", "buildResources": "build" },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
     "artifactName": "SimplePDFReader-Setup-${version}.${ext}",
-    "fileAssociations": [{ "ext": "pdf", "name": "PDF", "role": "Viewer" }],
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF",
+        "role": "Viewer"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,

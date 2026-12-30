@@ -1,0 +1,40 @@
+name: Build Firefox extension
+
+on:
+  push:
+    branches: [ "firefox-addon" ]
+    paths:
+      - "desktop/app/**"
+      - "desktop/firefox/**"
+      - "desktop/scripts/**"
+      - ".github/workflows/build-firefox.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --ignore-scripts pdfjs-dist@4.4.168 pdf-lib@1.17.1 web-ext@8
+      - name: Build extension folder
+        run: node scripts/build-firefox.js
+      - name: Lint
+        run: npx web-ext lint --source-dir firefox/dist
+      - name: Package
+        run: cd firefox/dist && zip -qr ../../SimplePDFReader-firefox.zip .
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete firefox-addon --yes --cleanup-tag || true
+          gh release create firefox-addon SimplePDFReader-firefox.zip --title "Firefox extension" --notes "Temporary install: about:debugging#/runtime/this-firefox -> Load Temporary Add-on -> pick the zip." --target "${{ github.sha }}"
