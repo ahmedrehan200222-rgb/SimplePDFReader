@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SimplePDF Reader",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A lightweight PDF workspace with local notes and reading reminders.",
   "permissions": [
     "storage",
@@ -28,7 +28,10 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "simplepdf-reader@ahmedrehan200222-rgb",
-      "strict_min_version": "109.0"
+      "strict_min_version": "109.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
     }
   }
 }
