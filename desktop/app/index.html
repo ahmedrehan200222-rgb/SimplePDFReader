@@ -28,50 +28,56 @@
 <!-- القراءة -->
 <section id="app" hidden>
   <header id="top">
-    <button id="btnHome" class="btn" title="المكتبة">المكتبة</button>
+    <button id="btnHome" class="btn ic" title="المكتبة"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg></button>
     <div id="docTitle" class="doc-title"></div>
     <div class="spacer"></div>
     <div class="group">
-      <button id="btnPrev" class="btn sq" title="الصفحة السابقة">‹</button>
+      <button id="btnPrev" class="btn ic" title="الصفحة السابقة">‹</button>
       <input id="pageInput" class="page-input" type="text" inputmode="numeric" title="رقم الصفحة">
-      <span id="pageTotal" class="muted"></span>
-      <button id="btnNext" class="btn sq" title="الصفحة التالية">›</button>
+      <span id="pageTotal" class="muted small"></span>
+      <button id="btnNext" class="btn ic" title="الصفحة التالية">›</button>
     </div>
     <div class="group">
-      <button id="btnZoomOut" class="btn sq" title="تصغير (Ctrl + -)">−</button>
+      <button id="btnZoomOut" class="btn ic" title="تصغير (Ctrl + -)">−</button>
       <button id="zoomLabel" class="btn zoom" title="الرجوع لملاءمة العرض">100%</button>
-      <button id="btnZoomIn" class="btn sq" title="تكبير (Ctrl + +)">+</button>
+      <button id="btnZoomIn" class="btn ic" title="تكبير (Ctrl + +)">+</button>
     </div>
-    <button id="btnMode" class="btn" title="طريقة العرض">عرض متواصل</button>
-    <button id="btnPanel" class="btn" title="الصفحات والفهرس والبحث (Ctrl+F)">الصفحات</button>
-    <button id="btnReview" class="btn" title="ملخص المراجعة والتصدير">المراجعة</button>
-    <button id="btnMore" class="btn" title="المزيد">⋯</button>
+    <span class="sep"></span>
+    <div class="group" id="toolGroup">
+      <button class="btn ic tool" data-tool="hand" title="تحريك (H) — اسحب لتحريك الصفحة"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></button>
+      <button class="btn ic tool" data-tool="hl" title="تمييز الكلام (T) — اسحب على الكلام"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4l6 6-9 9H5v-6z"/><path d="M3 21h18"/></svg></button>
+      <button class="btn ic tool" data-tool="brush" title="فرشاة مستقيمة (B)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5" stroke-width="4"/></svg></button>
+      <button class="btn ic tool" data-tool="eraser" title="ممحاة (E)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4l5 5-9 9H7l-4-4z"/><path d="M12 18h9"/></svg></button>
+      <button class="btn ic tool" data-tool="text" title="إضافة نص (X)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13M9 19h6"/></svg></button>
+    </div>
+    <button id="btnStyle" class="btn ic" title="اللون والشفافية وحجم الفرشاة"><span id="colorDot" class="dot"></span></button>
+    <div class="group">
+      <button id="btnUndo" class="btn ic" title="تراجع (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+      <button id="btnRedo" class="btn ic" title="إعادة (Ctrl+Y)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
+    </div>
+    <span class="sep"></span>
+    <div class="group">
+      <button id="btnPanel" class="btn ic" title="الصفحات والفهرس والبحث (Ctrl+F)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+      <button id="btnTag" class="btn ic" title="اسم الصفحة والوسوم والتعليق (P)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1"/></svg></button>
+      <button id="btnReview" class="btn ic" title="ملخص المراجعة والتصدير"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l2 2 3-3M12 7h8M4 14l2 2 3-3M12 15h8"/></svg></button>
+      <button id="btnMode" class="btn ic" title="طريقة العرض: متواصل / صفحة واحدة"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M6 12h12"/></svg></button>
+      <button id="btnNight" class="btn ic" title="الوضع الليلي (N)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 1110 4a6 6 0 0010 10z"/></svg></button>
+      <button id="btnEnhance" class="btn ic" title="تحسين الصفحات الممسوحة: تباين أعلى وأبيض وأسود"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button>
+      <button id="btnFocus" class="btn ic" title="إخفاء الأدوات (F)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button id="btnMore" class="btn ic" title="المزيد"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+    </div>
   </header>
 
-  <div id="tools">
-    <div class="group" id="toolGroup">
-      <button class="btn tool" data-tool="hand" title="تحريك (H)">تحريك</button>
-      <button class="btn tool" data-tool="hl" title="تمييز الكلام (T)">تمييز</button>
-      <button class="btn tool" data-tool="brush" title="فرشاة مستقيمة (B)">فرشاة</button>
-      <button class="btn tool" data-tool="eraser" title="ممحاة (E)">ممحاة</button>
-      <button class="btn tool" data-tool="text" title="إضافة نص (X)">نص</button>
-    </div>
+  <div id="stylePop" hidden>
     <div class="group" id="palette"></div>
-    <div class="group">
-      <label class="muted small" for="opacity">الشفافية</label>
-      <input id="opacity" type="range" min="10" max="90" step="5" value="55">
-    </div>
-    <div class="group">
-      <button id="btnUndo" class="btn" title="تراجع (Ctrl+Z)">تراجع</button>
-      <button id="btnRedo" class="btn" title="إعادة (Ctrl+Y)">إعادة</button>
-    </div>
-    <div class="group">
-      <button id="btnTag" class="btn" title="اسم الصفحة والوسوم والتعليق (P)">وسم الصفحة</button>
-      <button id="btnNight" class="btn" title="الوضع الليلي">ليلي</button>
-      <button id="btnEnhance" class="btn" title="تحسين الصفحات الممسوحة: تباين أعلى وأبيض وأسود">تحسين الممسوح</button>
-    </div>
-    <div id="toolHint" class="tool-hint"></div>
+    <label class="muted small" for="opacity">الشفافية <b id="opacityVal"></b></label>
+    <input id="opacity" type="range" min="10" max="90" step="5" value="55">
+    <label class="muted small" for="brushSize">حجم الفرشاة <b id="brushVal"></b></label>
+    <input id="brushSize" type="range" min="2" max="40" step="1" value="9">
   </div>
+  <div id="toolHint" class="tool-hint" hidden></div>
+  <div id="tools" hidden></div>
+  <button id="btnUnfocus" class="btn ic" title="إظهار الأدوات (F)" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg></button>
 
   <main id="main">
     <aside id="panel" hidden>

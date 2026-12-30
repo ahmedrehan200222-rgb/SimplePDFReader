@@ -47,6 +47,9 @@ const viewer = new Viewer($('scroller'), $('pages'), {
     if (panelOpen) renderPageList();
   },
   toast,
+  tapEmpty() {
+    setFocus(!document.body.classList.contains('focus'));
+  },
   editMark,
   editBox,
   addBox
@@ -56,6 +59,7 @@ viewer.enhance = Prefs.get('enhance', false);
 viewer.rtl = Prefs.get('rtl', true);
 viewer.colorIdx = Math.min(COLORS.length - 1, Math.max(0, Prefs.get('color', 0)));
 viewer.alpha = Prefs.get('alpha', 55);
+viewer.brushW = Math.min(40, Math.max(2, Prefs.get('brushK', 9))) / 1000;
 viewer.mode = Prefs.get('mode', 'cont');
 
 // ---------------------------------------------------------------- فتح الملفات
@@ -240,8 +244,12 @@ function syncUi() {
   document.body.classList.toggle('night', viewer.night);
   $('btnNight').classList.toggle('on', viewer.night);
   $('btnEnhance').classList.toggle('on', viewer.enhance);
-  $('btnMode').textContent = viewer.mode === 'cont' ? 'عرض متواصل' : 'صفحة واحدة';
+  $('btnMode').classList.toggle('on', viewer.mode === 'single');
+  $('btnMode').title = viewer.mode === 'cont' ? 'العرض: متواصل (اضغط للصفحة الواحدة)' : 'العرض: صفحة واحدة (اضغط للمتواصل)';
   $('opacity').value = String(viewer.alpha);
+  $('opacityVal').textContent = viewer.alpha + '%';
+  $('brushSize').value = String(Math.round(viewer.brushW * 1000));
+  $('brushVal').textContent = Math.round(viewer.brushW * 1000);
   $('zoomLabel').textContent = Math.round(viewer.zoom * 100) + '%';
   $('btnPanel').classList.toggle('on', panelOpen);
   $('panel').hidden = !panelOpen;
@@ -256,6 +264,7 @@ function setToolUi() {
 function setTool(t) {
   viewer.setTool(t);
   setToolUi();
+  if (TOOL_HINTS[t]) toast(TOOL_HINTS[t], 3200);
 }
 document.querySelectorAll('.tool').forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
 
@@ -276,11 +285,47 @@ function renderPalette() {
     s.style.background = cssColor(c, 1);
     p.append(s);
   });
+  $('colorDot').style.background = cssColor(COLORS[viewer.colorIdx], 1);
 }
 $('opacity').oninput = (e) => {
   viewer.alpha = parseInt(e.target.value, 10);
   Prefs.set('alpha', viewer.alpha);
+  $('opacityVal').textContent = viewer.alpha + '%';
 };
+$('brushSize').oninput = (e) => {
+  const k = parseInt(e.target.value, 10);
+  viewer.brushW = k / 1000;
+  Prefs.set('brushK', k);
+  $('brushVal').textContent = k;
+};
+
+// نافذة اللون والشفافية وحجم الفرشاة
+function placeStylePop() {
+  const r = $('btnStyle').getBoundingClientRect();
+  const pop = $('stylePop');
+  pop.style.top = r.bottom + 6 + 'px';
+  const left = Math.min(Math.max(8, r.left + r.width / 2 - 125), window.innerWidth - 258);
+  pop.style.left = left + 'px';
+}
+$('btnStyle').onclick = (e) => {
+  e.stopPropagation();
+  const pop = $('stylePop');
+  pop.hidden = !pop.hidden;
+  if (!pop.hidden) placeStylePop();
+};
+document.addEventListener('pointerdown', (e) => {
+  const pop = $('stylePop');
+  if (!pop.hidden && !pop.contains(e.target) && !$('btnStyle').contains(e.target)) pop.hidden = true;
+});
+
+// إخفاء الأدوات: الصفحة بتفضل في مكانها لأن عرض الصفحة ما بيتغيرش
+function setFocus(on) {
+  document.body.classList.toggle('focus', on);
+  $('btnUnfocus').hidden = !on;
+  $('stylePop').hidden = true;
+}
+$('btnFocus').onclick = () => setFocus(true);
+$('btnUnfocus').onclick = () => setFocus(false);
 
 function updateUndo() {
   $('btnUndo').disabled = !book || !book.undoStack.length;
@@ -385,6 +430,19 @@ function editMark(m, pageIdx) {
     el('label', { class: 'f' }, label),
     range
   );
+  if (m.brush) {
+    const cur = m.w > 0 ? Math.round(m.w * 1000) : 9;
+    const wl = el('span', { text: 'سمك الفرشاة: ' + cur });
+    const wr = el('input', { type: 'range', min: '2', max: '40', step: '1', value: String(cur), style: 'width:100%' });
+    wr.oninput = () => {
+      touch();
+      m.w = parseInt(wr.value, 10) / 1000;
+      wl.textContent = 'سمك الفرشاة: ' + wr.value;
+      viewer.refreshPage(pageIdx);
+      book.save();
+    };
+    body.append(el('label', { class: 'f' }, wl), wr);
+  }
   modal('تعديل التمييز', body, [
     { label: 'تم', kind: 'primary', onClick: () => { updateUndo(); } },
     {
@@ -847,6 +905,7 @@ function showShortcuts() {
   const rows = [
     ['H / T / B / E / X', 'تحريك / تمييز / فرشاة / ممحاة / نص'],
     ['Ctrl + Z / Ctrl + Y', 'تراجع / إعادة'],
+    ['F', 'إخفاء الأدوات / إظهارها (Esc برضو)'],
     ['Ctrl + عجلة الماوس، Ctrl + (+ / -)', 'تكبير وتصغير'],
     ['Ctrl + 0', 'الرجوع لملاءمة العرض'],
     ['Page Up / Page Down أو Space', 'تمرير صفحة'],
@@ -943,6 +1002,8 @@ window.addEventListener('keydown', (e) => {
     case 'x': case 'X': setTool('text'); break;
     case 'p': case 'P': editPageInfo(viewer.cur); break;
     case 'n': case 'N': $('btnNight').click(); break;
+    case 'f': case 'F': setFocus(!document.body.classList.contains('focus')); break;
+    case 'Escape': if (document.body.classList.contains('focus')) setFocus(false); else $('stylePop').hidden = true; break;
     default:
   }
 });

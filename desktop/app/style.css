@@ -75,7 +75,7 @@ body.dragging #home { outline: 3px dashed var(--accent); outline-offset: -12px; 
 /* القراءة */
 #app { display: flex; flex-direction: column; height: 100%; }
 #top, #tools {
-  display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  display: flex; align-items: center; gap: 8px; padding: 5px 10px;
   background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap;
 }
 #tools { padding: 6px 12px; }
@@ -191,3 +191,27 @@ body.night .chip.on { color: #111; }
   max-width: 80vw; text-align: center; font-size: 14px;
 }
 [dir=ltr] #toast { transform: translateX(-50%); }
+
+/* شريط أدوات مصغّر (صف واحد بأيقونات) */
+#top { gap: 6px; padding: 4px 10px; row-gap: 4px; }
+#top .btn { min-height: 32px; }
+.btn.ic { width: 32px; min-width: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
+.btn.zoom { min-width: 52px; padding: 0 6px; font-size: 13px; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn.on svg.i { stroke: currentColor; }
+.sep { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--line); }
+.page-input { width: 44px; padding: 4px; }
+.doc-title { max-width: 18vw; font-size: 14px; }
+.dot { width: 16px; height: 16px; border-radius: 50%; background: #f5d90a; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); display: block; }
+#stylePop {
+  position: fixed; z-index: 40; width: 250px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 12px; padding: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.35);
+  display: flex; flex-direction: column; gap: 6px;
+}
+#stylePop[hidden] { display: none !important; }
+#stylePop #palette { flex-wrap: wrap; margin-bottom: 4px; }
+#stylePop input[type=range] { width: 100%; }
+#btnUnfocus { position: fixed; top: 8px; inset-inline-end: 12px; z-index: 30; opacity: .45; }
+#btnUnfocus:hover { opacity: 1; }
+body.focus #top, body.focus #stylePop { display: none !important; }
+#stylePop #palette { gap: 5px; } #stylePop .swatch { width: 22px; height: 22px; }

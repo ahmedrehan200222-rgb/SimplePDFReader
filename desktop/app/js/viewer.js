@@ -10,13 +10,18 @@ const SLOP = 5;
 const MAX_PIXELS = 14e6;
 
 /** بيرسم تمييز واحد (مستطيل أو خط فرشاة) على سياق canvas بمقاس w×h. */
+/** سمك خط الفرشاة بالبكسل: m.w نسبة من عرض الصفحة (0 أو ناقصة = الافتراضي) */
+export function brushStroke(m, w) {
+  return m.w > 0 ? Math.max(2, w * m.w) : Math.max(7, w * 0.009);
+}
+
 export function paintMark(ctx, m, w, h) {
   ctx.save();
   ctx.globalAlpha = fillOpacity(m.a);
   if (m.brush) {
     ctx.strokeStyle = cssColor(m.c, 1);
     ctx.lineCap = 'round';
-    ctx.lineWidth = Math.max(7, w * 0.009);
+    ctx.lineWidth = brushStroke(m, w);
     ctx.beginPath();
     ctx.moveTo(m.l * w, m.t * h);
     ctx.lineTo(m.r * w, m.b * h);
@@ -203,6 +208,7 @@ export class Viewer {
     this.tool = 'hand';
     this.colorIdx = 0;
     this.alpha = 55;
+    this.brushW = 0.009; // سمك الفرشاة كنسبة من عرض الصفحة
     this.night = false;
     this.enhance = false;
     this.rtl = true; // اتجاه النص (عربي)
@@ -546,7 +552,7 @@ export class Viewer {
     if (Math.hypot(dx, dy) < SLOP * 2) return null;
     if (Math.abs(dy) <= Math.abs(dx) * 0.27) ey = sy;
     else if (Math.abs(dx) <= Math.abs(dy) * 0.27) ex = sx;
-    return [{ p: pv.i, l: sx, t: sy, r: ex, b: ey, c: COLORS[this.colorIdx], a: this.alpha, brush: true }];
+    return [{ p: pv.i, l: sx, t: sy, r: ex, b: ey, c: COLORS[this.colorIdx], a: this.alpha, brush: true, w: this.brushW }];
   }
 
   pointerUp(e, cancelled) {
@@ -596,7 +602,7 @@ export class Viewer {
     const t = len2 === 0 ? 0 : Math.min(1, Math.max(0, ((x - x1) * dx + (y - y1) * dy) / len2));
     const cx = x1 + t * dx;
     const cy = y1 + t * dy;
-    const tol = Math.max(10, Math.max(7, w * 0.009) / 2 + 4);
+    const tol = Math.max(10, brushStroke(m, w) / 2 + 4);
     return Math.hypot(x - cx, y - cy) <= tol;
   }
 
@@ -638,5 +644,6 @@ export class Viewer {
     }
     if (tbox) this.host.editBox(tbox, pv.i);
     else if (mark) this.host.editMark(mark, pv.i);
+    else if (e.pointerType === 'touch' && this.host.tapEmpty) this.host.tapEmpty();
   }
 }
