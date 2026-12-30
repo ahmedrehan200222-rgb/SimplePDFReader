@@ -41,6 +41,7 @@ const viewer = new Viewer($('scroller'), $('pages'), {
   },
   onZoom(z) {
     $('zoomLabel').textContent = Math.round(z * 100) + '%';
+    setTimeout(() => updateCursors(), 0);
   },
   onMarksChanged() {
     updateUndo();
@@ -84,6 +85,7 @@ async function openBytes(name, bytes, path) {
   syncUi();
   await viewer.load(pdf, book, book.page);
   $('pageTotal').textContent = '/ ' + pdf.numPages;
+  updateCursors();
   updateUndo();
   if (panelOpen) refreshPanel();
   return true;
@@ -100,7 +102,7 @@ async function openFile(file) {
 // فتح PDF من رابط (بتستخدمه إضافة فاير فوكس)
 async function openUrl(url) {
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { credentials: 'include' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const bytes = new Uint8Array(await res.arrayBuffer());
     let name = 'document.pdf';
@@ -250,6 +252,7 @@ function syncUi() {
   $('opacityVal').textContent = viewer.alpha + '%';
   $('brushSize').value = String(Math.round(viewer.brushW * 1000));
   $('brushVal').textContent = Math.round(viewer.brushW * 1000);
+  $('brushInline').value = String(Math.round(viewer.brushW * 1000));
   $('zoomLabel').textContent = Math.round(viewer.zoom * 100) + '%';
   $('btnPanel').classList.toggle('on', panelOpen);
   $('panel').hidden = !panelOpen;
@@ -260,6 +263,7 @@ function syncUi() {
 function setToolUi() {
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === viewer.tool));
   $('toolHint').textContent = TOOL_HINTS[viewer.tool] || '';
+  $('brushInline').hidden = viewer.tool !== 'brush';
 }
 function setTool(t) {
   viewer.setTool(t);
@@ -286,18 +290,54 @@ function renderPalette() {
     p.append(s);
   });
   $('colorDot').style.background = cssColor(COLORS[viewer.colorIdx], 1);
+  updateCursors();
 }
 $('opacity').oninput = (e) => {
   viewer.alpha = parseInt(e.target.value, 10);
   Prefs.set('alpha', viewer.alpha);
   $('opacityVal').textContent = viewer.alpha + '%';
 };
-$('brushSize').oninput = (e) => {
-  const k = parseInt(e.target.value, 10);
+function setBrushK(k) {
   viewer.brushW = k / 1000;
   Prefs.set('brushK', k);
   $('brushVal').textContent = k;
-};
+  $('brushSize').value = String(k);
+  $('brushInline').value = String(k);
+  updateCursors();
+}
+$('brushSize').oninput = (e) => setBrushK(parseInt(e.target.value, 10));
+$('brushInline').oninput = (e) => setBrushK(parseInt(e.target.value, 10));
+
+// شكل الماوس حسب الأداة: قلم تمييز بلون التمييز، دايرة بحجم الفرشاة الفعلي، وممحاة
+const svgCursor = (svg, x, y, fb) => `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, ${fb}`;
+function updateCursors() {
+  const root = document.documentElement.style;
+  const col = cssColor(COLORS[viewer.colorIdx], 1);
+  root.setProperty(
+    '--cur-hl',
+    svgCursor(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><path d="M3 25l3-1L22 8l-3-3L3 21z" fill="${col}" stroke="#222" stroke-width="1.6" stroke-linejoin="round"/><path d="M19 5l3 3 3-3-3-3z" fill="#555" stroke="#222" stroke-width="1.4" stroke-linejoin="round"/><path d="M2 26.5h8" stroke="${col}" stroke-width="3" stroke-linecap="round"/></svg>`,
+      2, 26, 'text'
+    )
+  );
+  const pw = viewer.pv && viewer.pv[0] ? viewer.pv[0].cssW : 800;
+  const d = Math.round(Math.min(96, Math.max(10, Math.max(7, pw * viewer.brushW))));
+  const s = d + 4;
+  root.setProperty(
+    '--cur-brush',
+    svgCursor(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}"><circle cx="${s / 2}" cy="${s / 2}" r="${d / 2}" fill="${col}" fill-opacity=".45" stroke="#222" stroke-width="1.4"/><circle cx="${s / 2}" cy="${s / 2}" r="1.5" fill="#222"/></svg>`,
+      s / 2, s / 2, 'crosshair'
+    )
+  );
+  root.setProperty(
+    '--cur-eraser',
+    svgCursor(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><path d="M17 3l8 8-11 11H8L2 16z" fill="#f4a3b5" stroke="#222" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 11l8 8" stroke="#222" stroke-width="1.6"/><path d="M8 25h18" stroke="#222" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+      6, 22, 'not-allowed'
+    )
+  );
+}
 
 // نافذة اللون والشفافية وحجم الفرشاة
 function placeStylePop() {
@@ -879,12 +919,35 @@ function openReview() {
 $('btnReview').onclick = openReview;
 
 // ---------------------------------------------------------------- المزيد
+let autoOpen = true;
+const labelAuto = () => {
+  $('btnAutoOpen').textContent = 'فتح ملفات PDF من فاير فوكس تلقائياً في القارئ: ' + (autoOpen ? 'شغّال' : 'موقوف');
+};
+if (typeof browser !== 'undefined' && browser.storage && browser.storage.local) {
+  $('btnAutoOpen').hidden = false;
+  browser.storage.local.get('autoOpen').then((o) => { autoOpen = o.autoOpen !== false; labelAuto(); }).catch(() => {});
+  $('btnAutoOpen').onclick = async () => {
+    autoOpen = !autoOpen;
+    await browser.storage.local.set({ autoOpen });
+    labelAuto();
+  };
+  labelAuto();
+}
 $('btnMore').onclick = () => {
   const mk = (label, fn) => el('button', { class: 'btn', text: label, onclick: () => { closeModal(); fn(); } });
   const onOff = (v) => (v ? ' ✓' : '');
+  const ext = typeof browser !== 'undefined' && browser.storage && browser.storage.local;
   const menu = el(
     'div',
     { class: 'menu' },
+    ext
+      ? mk('فتح ملفات PDF من فاير فوكس تلقائياً في القارئ' + onOff(autoOpen), async () => {
+          autoOpen = !autoOpen;
+          await browser.storage.local.set({ autoOpen });
+          labelAuto();
+          toast(autoOpen ? 'هيتفتح أي PDF في القارئ تلقائياً' : 'رجع فاير فوكس يفتح الـ PDF بعارضه');
+        })
+      : null,
     mk('النص عربي (التحديد من اليمين لليسار)' + onOff(viewer.rtl), () => {
       viewer.rtl = !viewer.rtl;
       Prefs.set('rtl', viewer.rtl);
@@ -926,12 +989,14 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   const tag = (e.target && e.target.tagName) || '';
-  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  const typing = tag === 'TEXTAREA' || (tag === 'INPUT' && !['range', 'checkbox', 'button'].includes(e.target.type));
+  if (typing) return;
   if (isModalOpen() || !book || !viewer.pdf) return;
   const sc = $('scroller');
   const step = () => sc.clientHeight * 0.85;
   const single = viewer.mode === 'single';
-  const k = e.key;
+  // الاختصارات بتشتغل حتى لو لوحة المفاتيح عربي: بنقرأ مكان الحرف (KeyZ) مش الحرف نفسه
+  const k = /^Key[A-Z]$/.test(e.code) ? (e.shiftKey ? e.code[3] : e.code[3].toLowerCase()) : e.key;
   if (e.ctrlKey || e.metaKey) {
     if (k === 'z' || k === 'Z') {
       e.preventDefault();

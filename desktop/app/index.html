@@ -21,6 +21,7 @@
       <button id="btnBackup" class="btn">حفظ نسخة احتياطية</button>
       <button id="btnRestore" class="btn">استرجاع نسخة</button>
     </div>
+    <div class="row gap"><button id="btnAutoOpen" class="btn" hidden></button></div>
     <div id="syncNote" class="hint">للمزامنة مع التابلت: احفظ نسخة احتياطية من هنا، وابعتها للتابلت واسترجعها هناك (والعكس).</div>
   </div>
 </section>
@@ -50,6 +51,7 @@
       <button class="btn ic tool" data-tool="eraser" title="ممحاة (E)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4l5 5-9 9H7l-4-4z"/><path d="M12 18h9"/></svg></button>
       <button class="btn ic tool" data-tool="text" title="إضافة نص (X)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13M9 19h6"/></svg></button>
     </div>
+    <input id="brushInline" class="brush-inline" type="range" min="2" max="40" step="1" value="9" title="حجم الفرشاة" hidden>
     <button id="btnStyle" class="btn ic" title="اللون والشفافية وحجم الفرشاة"><span id="colorDot" class="dot"></span></button>
     <div class="group">
       <button id="btnUndo" class="btn ic" title="تراجع (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>

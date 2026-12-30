@@ -27,3 +27,24 @@ browser.contextMenus.onClicked.addListener((info) => {
   const url = info.menuItemId === "spr-open-link" ? info.linkUrl : info.pageUrl;
   if (url) browser.tabs.create({ url: APP + "?url=" + encodeURIComponent(url) });
 });
+
+// فتح أي PDF تلقائياً في القارئ (ممكن توقفه من قائمة "المزيد" جوه القارئ)
+let autoOpen = true;
+browser.storage.local.get("autoOpen").then((o) => { autoOpen = o.autoOpen !== false; });
+browser.storage.onChanged.addListener((ch) => { if (ch.autoOpen) autoOpen = ch.autoOpen.newValue !== false; });
+
+browser.webRequest.onHeadersReceived.addListener(
+  (d) => {
+    if (!autoOpen || d.statusCode !== 200 || d.method !== "GET") return {};
+    if (d.url.startsWith(browser.runtime.getURL(""))) return {};
+    const h = (n) => {
+      const x = (d.responseHeaders || []).find((r) => r.name.toLowerCase() === n);
+      return x && x.value ? x.value.toLowerCase() : "";
+    };
+    if (!h("content-type").includes("application/pdf")) return {};
+    if (h("content-disposition").startsWith("attachment")) return {}; // تنزيل صريح: سيبه
+    return { redirectUrl: APP + "?url=" + encodeURIComponent(d.url) };
+  },
+  { urls: ["http://*/*", "https://*/*"], types: ["main_frame"] },
+  ["blocking", "responseHeaders"]
+);
