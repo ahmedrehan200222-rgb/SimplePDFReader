@@ -247,7 +247,6 @@ function syncUi() {
   $('btnNight').classList.toggle('on', viewer.night);
   $('btnEnhance').classList.toggle('on', viewer.enhance);
   $('btnMode').classList.toggle('on', viewer.mode === 'single');
-  $('btnMode').title = viewer.mode === 'cont' ? 'العرض: متواصل (اضغط للصفحة الواحدة)' : 'العرض: صفحة واحدة (اضغط للمتواصل)';
   $('opacity').value = String(viewer.alpha);
   $('opacityVal').textContent = viewer.alpha + '%';
   $('brushSize').value = String(Math.round(viewer.brushW * 1000));
@@ -340,32 +339,70 @@ function updateCursors() {
 }
 
 // نافذة اللون والشفافية وحجم الفرشاة
-function placeStylePop() {
-  const r = $('btnStyle').getBoundingClientRect();
-  const pop = $('stylePop');
+function placePop(btn, pop) {
+  const r = btn.getBoundingClientRect();
   pop.style.top = r.bottom + 6 + 'px';
   const left = Math.min(Math.max(8, r.left + r.width / 2 - 125), window.innerWidth - 258);
   pop.style.left = left + 'px';
 }
+const placeStylePop = () => placePop($('btnStyle'), $('stylePop'));
 $('btnStyle').onclick = (e) => {
   e.stopPropagation();
   const pop = $('stylePop');
+  $('viewPop').hidden = true;
   pop.hidden = !pop.hidden;
   if (!pop.hidden) placeStylePop();
 };
 document.addEventListener('pointerdown', (e) => {
   const pop = $('stylePop');
   if (!pop.hidden && !pop.contains(e.target) && !$('btnStyle').contains(e.target)) pop.hidden = true;
+  const vp = $('viewPop');
+  if (!vp.hidden && !vp.contains(e.target) && !$('btnView').contains(e.target)) vp.hidden = true;
 });
 
 // إخفاء الأدوات: الصفحة بتفضل في مكانها لأن عرض الصفحة ما بيتغيرش
 function setFocus(on) {
   document.body.classList.toggle('focus', on);
-  $('btnUnfocus').hidden = !on;
+  document.body.classList.remove('peek');
   $('stylePop').hidden = true;
+  $('viewPop').hidden = true;
 }
+// في وضع الإخفاء: حرّك الماوس لحافة الشاشة العلوية والشريط بينزل، وبيختفي لما تبعد
+document.addEventListener('mousemove', (e) => {
+  if (!document.body.classList.contains('focus')) return;
+  const peek = document.body.classList.contains('peek');
+  if (!peek && e.clientY < 8) document.body.classList.add('peek');
+  else if (peek && e.clientY > 70 && $('stylePop').hidden && $('viewPop').hidden) document.body.classList.remove('peek');
+});
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else {
+      await document.documentElement.requestFullscreen();
+      setFocus(true);
+    }
+  } catch (err) {
+    toast('المتصفح منع ملء الشاشة');
+  }
+}
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement;
+  $('btnFull').classList.toggle('on', on);
+  $('btnFull').title = on ? 'الخروج من ملء الشاشة (F)' : 'ملء الشاشة (F)';
+  if (!on) setFocus(false);
+});
+$('btnFull').onclick = toggleFullscreen;
 $('btnFocus').onclick = () => setFocus(true);
-$('btnUnfocus').onclick = () => setFocus(false);
+$('btnView').onclick = (e) => {
+  e.stopPropagation();
+  const pop = $('viewPop');
+  $('stylePop').hidden = true;
+  pop.hidden = !pop.hidden;
+  if (!pop.hidden) placePop($('btnView'), pop);
+};
+$('viewPop').addEventListener('click', (e) => {
+  if (e.target.closest('#btnFocus,#btnReview')) $('viewPop').hidden = true;
+});
 
 function updateUndo() {
   $('btnUndo').disabled = !book || !book.undoStack.length;
@@ -1145,7 +1182,8 @@ function showShortcuts() {
   const rows = [
     ['H / T / B / E / X', 'تحريك / تمييز / فرشاة / ممحاة / نص'],
     ['Ctrl + Z / Ctrl + Y', 'تراجع / إعادة'],
-    ['F', 'إخفاء الأدوات / إظهارها (Esc برضو)'],
+    ['F', 'ملء الشاشة (الشريط بينزل لما تحرك الماوس لفوق)'],
+    ['Shift + F', 'إخفاء الأدوات فقط (Esc للرجوع)'],
     ['1 / 2', 'وسم الصفحة الحالية: عنوان رئيسي / جانبي (بيتبني منهم الفهرس في تبويب الخريطة)'],
     ['Ctrl + عجلة الماوس، Ctrl + (+ / -)', 'تكبير وتصغير'],
     ['Ctrl + 0', 'الرجوع لملاءمة العرض'],
@@ -1164,6 +1202,12 @@ function showShortcuts() {
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (isModalOpen()) closeModal();
+    else if (document.body.classList.contains('focus') && !document.fullscreenElement) setFocus(false);
+    else {
+      $('stylePop').hidden = true;
+      $('viewPop').hidden = true;
+      closeMarkPop();
+    }
     return;
   }
   const tag = (e.target && e.target.tagName) || '';
@@ -1247,8 +1291,9 @@ window.addEventListener('keydown', (e) => {
     case 'n': case 'N': $('btnNight').click(); break;
     case '1': quickTag('main'); break;
     case '2': quickTag('sub'); break;
-    case 'f': case 'F': setFocus(!document.body.classList.contains('focus')); break;
-    case 'Escape': if (document.body.classList.contains('focus')) setFocus(false); else $('stylePop').hidden = true; break;
+    case 'f': toggleFullscreen(); break;
+    case 'F': setFocus(!document.body.classList.contains('focus')); break;
+    case 'Escape': if (document.body.classList.contains('focus')) setFocus(false); else { $('stylePop').hidden = true; $('viewPop').hidden = true; } break;
     default:
   }
 });
