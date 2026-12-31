@@ -59,13 +59,27 @@ class PageView {
     this.cv.classList.toggle('enh', this.v.enhance);
   }
 
-  layout() {
+  layout(quick = false) {
     const { w, h } = this.v.pageSize(this.i);
     this.cssW = w;
     this.cssH = h;
     this.el.style.width = w + 'px';
     this.el.style.height = h + 'px';
+    if (quick) {
+      this.dirty = true; // التظبيط الكامل بعد ما التكبير يهدى
+      return;
+    }
+    this.dirty = false;
     this.drawOverlay();
+  }
+
+  /** تظبيط كامل بعد التكبير: الطبقة، مربعات النص (حجم الخط)، وجودة الرسم */
+  settle() {
+    if (this.dirty) {
+      this.dirty = false;
+      this.drawOverlay();
+      this.refreshBoxes();
+    }
   }
 
   async render() {
@@ -159,11 +173,12 @@ class PageView {
     if (!b) return;
     for (const tb of b.boxes) {
       if (tb.p !== this.i) continue;
-      const d = el('div', { class: 'tbox', text: tb.t });
+      const d = el('div', { class: 'tbox' }, el('span', { class: 'tt', text: tb.t }), el('i', { class: 'rz', title: 'اسحب لتكبير وتصغير الخط' }));
       d.style.left = tb.x * 100 + '%';
       d.style.top = tb.y * 100 + '%';
       d.style.fontSize = Math.max(8, ((tb.s || 18) * this.cssW) / 700) + 'px';
       d.style.color = cssColor(tb.c === undefined ? -16777216 : tb.c, 1);
+      d.addEventListener('pointerdown', (e) => this.v.boxPointerDown(e, this, tb, d));
       this.boxes.append(d);
       this.boxEls.push({ el: d, box: tb });
     }
@@ -223,7 +238,10 @@ export class Viewer {
       (e) => {
         if (e.ctrlKey) {
           e.preventDefault();
-          this.zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+          // التكبير متناسب مع حركة العجلة / التراك باد، وبيثبّت النقطة اللي تحت الماوس
+          const k = e.deltaMode === 1 ? 0.045 : 0.0022;
+          const f = Math.min(1.25, Math.max(0.8, Math.exp(-e.deltaY * k)));
+          this.zoomAt(f, e.clientX, e.clientY);
         }
       },
       { passive: false }
@@ -319,7 +337,8 @@ export class Viewer {
           if (!pv) continue;
           if (en.isIntersecting) {
             pv.visible = true;
-            if (!pv.renderedW || Math.abs(pv.renderedW - pv.cssW) > 1) pv.render();
+            if (!this.zooming) pv.settle();
+            if (!this.zooming && (!pv.renderedW || Math.abs(pv.renderedW - pv.cssW) > 1)) pv.render();
           } else {
             pv.visible = false;
             pv.release();
@@ -357,6 +376,7 @@ export class Viewer {
       pv.layout();
       if (rerender && pv.visible) pv.render();
     }
+    this.zooming = false;
     this.computeTops();
     this.restoreAnchor(keep);
   }
@@ -426,15 +446,53 @@ export class Viewer {
     }
   }
 
-  setZoom(z) {
+  setZoom(z, cx, cy) {
     z = Math.min(5, Math.max(0.4, z));
     if (Math.abs(z - this.zoom) < 0.001) return;
+    const r = this.scroller.getBoundingClientRect();
+    const px = cx === undefined ? r.left + r.width / 2 : cx;
+    const py = cy === undefined ? r.top + r.height / 2 : cy;
     this.zoom = z;
-    this.relayout(true);
+    this.zooming = true;
+    this.quickRelayout(px - r.left, py - r.top);
     this.host.onZoom(z);
+    clearTimeout(this.zoomTimer);
+    this.zoomTimer = setTimeout(() => this.finishZoom(), 160);
   }
   zoomBy(f) {
     this.setZoom(this.zoom * f);
+  }
+  zoomAt(f, cx, cy) {
+    this.setZoom(this.zoom * f, cx, cy);
+  }
+
+  /** تغيير المقاس بدون إعادة رسم: الكانفس بيتمدّد بالـ CSS لحظياً، والرسم الحاد بعد ما التكبير يهدى */
+  quickRelayout(rx, ry) {
+    const sc = this.scroller;
+    // النقطة اللي تحت المؤشر: صفحة + نسبة جواها
+    const y = sc.scrollTop + ry;
+    let k = this.indexInView();
+    for (let i = 0; i < this.tops.length; i++) {
+      if (this.tops[i] <= y) k = i;
+      else break;
+    }
+    const pv0 = this.pv[k];
+    const frac = pv0 ? (y - this.tops[k]) / Math.max(1, pv0.cssH) : 0;
+    const hx = sc.scrollLeft + rx;
+    const cw = Math.max(1, sc.scrollWidth);
+    for (const pv of this.pv) pv.layout(true);
+    this.computeTops();
+    if (pv0) sc.scrollTop = this.tops[k] + frac * pv0.cssH - ry;
+    sc.scrollLeft = (hx / cw) * sc.scrollWidth - rx;
+  }
+
+  finishZoom() {
+    this.zooming = false;
+    for (const pv of this.pv) {
+      if (!pv.visible) continue;
+      pv.settle();
+      pv.render();
+    }
   }
 
   setNight(on) {
@@ -466,6 +524,62 @@ export class Viewer {
   }
   refreshOverlays() {
     this.pv.forEach((p) => p.drawOverlay());
+  }
+
+  // ---------- مربعات النص: تحريك وتكبير/تصغير ----------
+  boxPointerDown(e, pv, tb, d) {
+    if (this.tool !== 'text' || e.button !== 0) return; // باقي الأدوات: النقر العادي
+    e.preventDefault();
+    e.stopPropagation();
+    const resizing = e.target.classList && e.target.classList.contains('rz');
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const ox = tb.x;
+    const oy = tb.y;
+    const os = tb.s || 18;
+    let moved = false;
+    let remembered = false;
+    d.classList.add('sel');
+    try {
+      d.setPointerCapture(e.pointerId);
+    } catch (err) {
+      /* ignore */
+    }
+    const move = (ev) => {
+      const dx = ev.clientX - x0;
+      const dy = ev.clientY - y0;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      moved = true;
+      if (!remembered) {
+        this.book.remember();
+        remembered = true;
+      }
+      if (resizing) {
+        tb.s = Math.min(160, Math.max(8, os + ((dx + dy) * 0.5 * 700) / pv.cssW));
+        d.style.fontSize = Math.max(8, (tb.s * pv.cssW) / 700) + 'px';
+      } else {
+        tb.x = Math.min(0.98, Math.max(0, ox + dx / pv.cssW));
+        tb.y = Math.min(0.98, Math.max(0, oy + dy / pv.cssH));
+        d.style.left = tb.x * 100 + '%';
+        d.style.top = tb.y * 100 + '%';
+      }
+    };
+    const up = () => {
+      d.removeEventListener('pointermove', move);
+      d.removeEventListener('pointerup', up);
+      d.removeEventListener('pointercancel', up);
+      d.classList.remove('sel');
+      if (moved) {
+        if (resizing) tb.s = Math.round(tb.s);
+        this.book.save();
+        this.host.onMarksChanged(pv.i);
+      } else if (!resizing) {
+        this.host.editBox(tb, pv.i);
+      }
+    };
+    d.addEventListener('pointermove', move);
+    d.addEventListener('pointerup', up);
+    d.addEventListener('pointercancel', up);
   }
 
   // ---------- الماوس ----------
@@ -643,7 +757,7 @@ export class Viewer {
       return;
     }
     if (tbox) this.host.editBox(tbox, pv.i);
-    else if (mark) this.host.editMark(mark, pv.i);
+    else if (mark) this.host.editMark(mark, pv.i, e);
     else if (e.pointerType === 'touch' && this.host.tapEmpty) this.host.tapEmpty();
   }
 }

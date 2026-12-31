@@ -222,3 +222,26 @@ body.focus #top, body.focus #stylePop { display: none !important; }
 .btn.ic { width: 30px; min-width: 30px; }
 .doc-title { max-width: 9vw; }
 .brush-inline { width: 70px; }
+
+/* مربعات النص: تحريك وتغيير الحجم في أداة النص */
+.page .tbox .rz { position: absolute; bottom: -7px; inset-inline-end: -7px; width: 13px; height: 13px; background: #1a73e8; border: 2px solid #fff; border-radius: 4px; cursor: nwse-resize; display: none; }
+.page.cur-text .tbox { cursor: move; outline: 1px dashed rgba(26,115,232,.55); }
+.page.cur-text .tbox:hover .rz, .page.cur-text .tbox.sel .rz { display: block; }
+.page.cur-text .tbox.sel { outline-style: solid; }
+.page .tbox .tt { pointer-events: none; }
+#markPop {
+  position: fixed; z-index: 45; width: 250px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 12px; padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,.35);
+  display: flex; flex-direction: column; gap: 6px;
+}
+#markPop .group { flex-wrap: wrap; gap: 5px; }
+#markPop input[type=range] { width: 100%; }
+
+.mapgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; padding: 8px; }
+.mapcard { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.maphead { display: flex; align-items: center; gap: 8px; cursor: pointer; flex-wrap: wrap; }
+.mapnum { background: #B71C1C; color: #fff; border-radius: 8px; min-width: 24px; text-align: center; padding: 1px 6px; font-size: 13px; }
+.mapsubs { display: flex; flex-direction: column; gap: 4px; }
+.mapsub { text-align: start; border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 13px; cursor: pointer; border-inline-start: 4px solid #0D47A1; }
+.mapsub:hover { background: rgba(127,127,127,.15); }
+.mapsub small { opacity: .6; }

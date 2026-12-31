@@ -440,7 +440,90 @@ function swatchRow(selected, onPick) {
   return row;
 }
 
-function editMark(m, pageIdx) {
+let markPopEl = null;
+function closeMarkPop() {
+  if (markPopEl) {
+    markPopEl.remove();
+    markPopEl = null;
+  }
+}
+document.addEventListener('pointerdown', (e) => {
+  if (markPopEl && !markPopEl.contains(e.target)) closeMarkPop();
+});
+function showMarkPop(m, pageIdx, ev) {
+  closeMarkPop();
+  let remembered = false;
+  const touch = () => {
+    if (!remembered) {
+      book.remember();
+      remembered = true;
+    }
+  };
+  const apply = () => {
+    viewer.refreshPage(pageIdx);
+    book.save();
+  };
+  const pop = el('div', { id: 'markPop' });
+  const oLab = el('span', { text: 'الشفافية: ' + m.a + '%' });
+  const oRange = el('input', { type: 'range', min: '10', max: '90', step: '5', value: String(m.a) });
+  oRange.oninput = () => {
+    touch();
+    m.a = parseInt(oRange.value, 10);
+    oLab.textContent = 'الشفافية: ' + m.a + '%';
+    apply();
+  };
+  pop.append(
+    el('div', { class: 'muted small', text: m.brush ? 'تعديل خط الفرشاة' : 'تعديل التمييز' }),
+    swatchRow(m.c, (c) => {
+      touch();
+      m.c = c;
+      apply();
+    }),
+    el('label', { class: 'f small' }, oLab),
+    oRange
+  );
+  if (m.brush) {
+    const cur = m.w > 0 ? Math.round(m.w * 1000) : 9;
+    const wLab = el('span', { text: 'سمك الفرشاة: ' + cur });
+    const wRange = el('input', { type: 'range', min: '2', max: '40', step: '1', value: String(cur) });
+    wRange.oninput = () => {
+      touch();
+      m.w = parseInt(wRange.value, 10) / 1000;
+      wLab.textContent = 'سمك الفرشاة: ' + wRange.value;
+      apply();
+    };
+    pop.append(el('label', { class: 'f small' }, wLab), wRange);
+  }
+  pop.append(
+    el(
+      'div',
+      { class: 'actions' },
+      el('button', {
+        class: 'btn danger',
+        text: 'حذف',
+        onclick: () => {
+          if (!remembered) book.remember();
+          book.marks.splice(book.marks.indexOf(m), 1);
+          book.save();
+          viewer.refreshPage(pageIdx);
+          updateUndo();
+          if (panelOpen) renderPageList();
+          closeMarkPop();
+        }
+      }),
+      el('button', { class: 'btn', text: 'تم', onclick: () => { updateUndo(); closeMarkPop(); } })
+    )
+  );
+  document.body.append(pop);
+  markPopEl = pop;
+  const w = 250;
+  const hgt = pop.offsetHeight || 200;
+  pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, ev.clientX - w / 2)) + 'px';
+  pop.style.top = Math.max(8, Math.min(window.innerHeight - hgt - 8, ev.clientY + 14)) + 'px';
+}
+
+function editMark(m, pageIdx, ev) {
+  if (ev && typeof ev.clientX === 'number') return showMarkPop(m, pageIdx, ev);
   let remembered = false;
   const touch = () => {
     if (!remembered) {
@@ -500,10 +583,11 @@ function editMark(m, pageIdx) {
   ]);
 }
 
-function boxDialog(title, initial, size, onSave, onDelete) {
+function boxDialog(title, initial, size, onSave, onDelete, color0) {
+  let color = color0 === undefined ? 0xff000000 | 0 : color0;
   const ta = el('textarea', { placeholder: 'اكتب النص هنا' });
   ta.value = initial;
-  const sizeInput = el('input', { type: 'range', min: '12', max: '48', step: '2', value: String(size), style: 'width:100%' });
+  const sizeInput = el('input', { type: 'range', min: '8', max: '120', step: '1', value: String(size), style: 'width:100%' });
   const label = el('span', { text: 'حجم الخط: ' + size });
   sizeInput.oninput = () => (label.textContent = 'حجم الخط: ' + sizeInput.value);
   const buttons = [
@@ -513,19 +597,19 @@ function boxDialog(title, initial, size, onSave, onDelete) {
       onClick: () => {
         const v = ta.value.trim();
         if (!v) return false;
-        onSave(v, parseInt(sizeInput.value, 10));
+        onSave(v, parseInt(sizeInput.value, 10), color);
       }
     },
     { label: 'إلغاء' }
   ];
   if (onDelete) buttons.splice(1, 0, { label: 'حذف', kind: 'danger', onClick: onDelete });
-  modal(title, el('div', {}, ta, el('label', { class: 'f' }, label), sizeInput), buttons);
+  modal(title, el('div', {}, ta, el('label', { class: 'f' }, label), sizeInput, el('label', { class: 'f', text: 'لون النص' }), swatchRow(color, (c) => { color = c; })), buttons);
 }
 
 function addBox(page, x, y) {
-  boxDialog('مربع نص جديد', '', 18, (t, s) => {
+  boxDialog('مربع نص جديد', '', 18, (t, s, c) => {
     book.remember();
-    book.boxes.push({ p: page, x, y, t, c: 0xff000000 | 0, s });
+    book.boxes.push({ p: page, x, y, t, c, s });
     book.save();
     viewer.refreshPage(page);
     updateUndo();
@@ -536,10 +620,11 @@ function editBox(tb, page) {
     'تعديل مربع النص',
     tb.t,
     tb.s || 18,
-    (t, s) => {
+    (t, s, c) => {
       book.remember();
       tb.t = t;
       tb.s = s;
+      tb.c = c;
       book.save();
       viewer.refreshPage(page);
       updateUndo();
@@ -550,7 +635,8 @@ function editBox(tb, page) {
       book.save();
       viewer.refreshPage(page);
       updateUndo();
-    }
+    },
+    tb.c
   );
 }
 
@@ -607,6 +693,8 @@ document.querySelectorAll('.tab').forEach((t) => {
     document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
     $('pagesTab').hidden = t.dataset.tab !== 'pages';
     $('outlineTab').hidden = t.dataset.tab !== 'outline';
+    $('mapTab').hidden = t.dataset.tab !== 'map';
+    if (t.dataset.tab === 'map') renderMap();
     if (t.dataset.tab === 'outline') renderOutline();
   };
 });
@@ -674,6 +762,7 @@ function renderThumb(canvas, i) {
 
 function renderPageList() {
   if (!book || !viewer.pdf) return;
+  if (!$('mapTab').hidden) renderMap();
   const q = normalizeAr($('search').value.trim());
   const list = $('pageList');
   list.innerHTML = '';
@@ -793,6 +882,94 @@ function pagesFor(sel) {
     if (ok) out.push(i);
   }
   return out;
+}
+
+// ---------- الخريطة: فهرس تلقائي على شكل شبكة (رئيسي ← جانبي) ----------
+function buildMapGroups() {
+  const groups = [];
+  let cur = null;
+  for (let i = 0; i < viewer.n; i++) {
+    const x = book.pageInfo(i);
+    if (x.tags.has('main')) {
+      cur = { page: i, title: x.title || 'صفحة ' + (i + 1), end: i, subs: [], marks: 0, stars: 0 };
+      groups.push(cur);
+    } else if (x.tags.has('sub')) {
+      if (!cur) {
+        cur = { page: i, title: 'قبل أول عنوان رئيسي', end: i, subs: [], marks: 0, stars: 0, loose: true };
+        groups.push(cur);
+      }
+      cur.subs.push({ page: i, title: x.title || 'صفحة ' + (i + 1) });
+    }
+    if (cur) {
+      cur.end = i;
+      cur.marks += book.marksOn(i).length;
+      if (x.tags.has('star')) cur.stars++;
+    }
+  }
+  return groups;
+}
+
+function renderMap(into, onJump) {
+  const root = into || $('mapTab');
+  root.innerHTML = '';
+  if (!book || !viewer.pdf) return;
+  const groups = buildMapGroups();
+  if (!groups.length) {
+    root.append(el('p', { class: 'muted small', style: 'padding:10px', text: 'الخريطة بتتبني لوحدها من الوسوم. وسّم صفحة بـ "عنوان رئيسي" (اضغط 1 على الصفحة) وصفحات تحتها بـ "عنوان جانبي" (اضغط 2) واكتب اسم الصفحة بزرار P.' }));
+    return;
+  }
+  const jump = onJump || ((i) => viewer.goTo(i));
+  const grid = el('div', { class: 'mapgrid' });
+  groups.forEach((g, gi) => {
+    const card = el(
+      'div',
+      { class: 'mapcard' },
+      el('div', { class: 'maphead', onclick: () => jump(g.page) }, el('span', { class: 'mapnum', text: String(gi + 1) }), el('b', { text: g.title }), el('span', { class: 'muted small', text: g.end > g.page ? `ص ${g.page + 1}–${g.end + 1}` : `ص ${g.page + 1}` }))
+    );
+    const subs = el('div', { class: 'mapsubs' });
+    g.subs.forEach((s, si) => subs.append(el('button', { class: 'mapsub', onclick: () => jump(s.page), title: 'ص ' + (s.page + 1) }, `${gi + 1}.${si + 1} ${s.title}`, el('small', { text: ' ص' + (s.page + 1) }))));
+    if (g.subs.length) card.append(subs);
+    const meta = [];
+    if (g.marks) meta.push(g.marks + ' تمييز');
+    if (g.stars) meta.push('★ ' + g.stars);
+    if (meta.length) card.append(el('div', { class: 'muted small', text: meta.join(' · ') }));
+    grid.append(card);
+  });
+  root.append(grid);
+  if (!into) {
+    root.append(
+      el('div', { class: 'actions', style: 'padding:8px' },
+        el('button', { class: 'btn', text: 'عرض كبير', onclick: () => { const b = el('div'); modal('خريطة الملف', b, [{ label: 'إغلاق' }], { wide: true }); renderMap(b, (i) => { closeModal(); viewer.goTo(i); }); } }),
+        el('button', { class: 'btn', text: 'تصدير الفهرس', onclick: () => download(current.name.replace(/\.pdf$/i, '') + '-فهرس.md', mapMarkdown(), 'text/markdown') }))
+    );
+  }
+}
+
+function mapMarkdown() {
+  const L = [`# ${current.name.replace(/\.pdf$/i, '')} — الفهرس`, ''];
+  buildMapGroups().forEach((g, gi) => {
+    L.push(`${gi + 1}. **${g.title}** (ص ${g.page + 1}${g.end > g.page ? '–' + (g.end + 1) : ''})`);
+    g.subs.forEach((s, si) => L.push(`   ${gi + 1}.${si + 1} ${s.title} (ص ${s.page + 1})`));
+  });
+  return L.join('\n');
+}
+
+// وسم سريع للصفحة الحالية من لوحة المفاتيح: 1 = رئيسي، 2 = جانبي
+function quickTag(key) {
+  if (!book || !viewer.pdf) return;
+  const i = viewer.cur;
+  const x = book.pageInfo(i);
+  book.remember();
+  if (x.tags.has(key)) x.tags.delete(key);
+  else {
+    x.tags.delete(key === 'main' ? 'sub' : 'main');
+    x.tags.add(key);
+  }
+  book.setPageInfo(i, x.title, x.comment, x.tags);
+  viewer.refreshPage(i);
+  updateUndo();
+  renderPageList();
+  toast(x.tags.has(key) ? `ص ${i + 1}: ${TAGS[key].label}${x.title ? '' : ' — اضغط P واكتب اسمها'}` : `اتشال وسم "${TAGS[key].label}" من ص ${i + 1}`);
 }
 
 function reviewText(pages) {
@@ -969,6 +1146,7 @@ function showShortcuts() {
     ['H / T / B / E / X', 'تحريك / تمييز / فرشاة / ممحاة / نص'],
     ['Ctrl + Z / Ctrl + Y', 'تراجع / إعادة'],
     ['F', 'إخفاء الأدوات / إظهارها (Esc برضو)'],
+    ['1 / 2', 'وسم الصفحة الحالية: عنوان رئيسي / جانبي (بيتبني منهم الفهرس في تبويب الخريطة)'],
     ['Ctrl + عجلة الماوس، Ctrl + (+ / -)', 'تكبير وتصغير'],
     ['Ctrl + 0', 'الرجوع لملاءمة العرض'],
     ['Page Up / Page Down أو Space', 'تمرير صفحة'],
@@ -1067,6 +1245,8 @@ window.addEventListener('keydown', (e) => {
     case 'x': case 'X': setTool('text'); break;
     case 'p': case 'P': editPageInfo(viewer.cur); break;
     case 'n': case 'N': $('btnNight').click(); break;
+    case '1': quickTag('main'); break;
+    case '2': quickTag('sub'); break;
     case 'f': case 'F': setFocus(!document.body.classList.contains('focus')); break;
     case 'Escape': if (document.body.classList.contains('focus')) setFocus(false); else $('stylePop').hidden = true; break;
     default:
