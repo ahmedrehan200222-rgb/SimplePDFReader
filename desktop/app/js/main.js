@@ -921,26 +921,41 @@ function pagesFor(sel) {
   return out;
 }
 
-// ---------- الخريطة: فهرس تلقائي على شكل شبكة (رئيسي ← جانبي) ----------
+// ---------- الخريطة: فهرس تلقائي على شكل شبكة (عنوان 1 ← عنوان 2 ← عنوان 3) ----------
 function buildMapGroups() {
   const groups = [];
-  let cur = null;
+  let g = null;
+  let s2 = null;
   for (let i = 0; i < viewer.n; i++) {
     const x = book.pageInfo(i);
+    const title = x.title || 'صفحة ' + (i + 1);
     if (x.tags.has('main')) {
-      cur = { page: i, title: x.title || 'صفحة ' + (i + 1), end: i, subs: [], marks: 0, stars: 0 };
-      groups.push(cur);
+      g = { page: i, title, end: i, subs: [], marks: 0, stars: 0, defs: 0 };
+      groups.push(g);
+      s2 = null;
     } else if (x.tags.has('sub')) {
-      if (!cur) {
-        cur = { page: i, title: 'قبل أول عنوان رئيسي', end: i, subs: [], marks: 0, stars: 0, loose: true };
-        groups.push(cur);
+      if (!g) {
+        g = { page: i, title: 'قبل أول عنوان 1', end: i, subs: [], marks: 0, stars: 0, defs: 0, loose: true };
+        groups.push(g);
       }
-      cur.subs.push({ page: i, title: x.title || 'صفحة ' + (i + 1) });
+      s2 = { page: i, title, kids: [] };
+      g.subs.push(s2);
+    } else if (x.tags.has('h3')) {
+      if (!g) {
+        g = { page: i, title: 'قبل أول عنوان 1', end: i, subs: [], marks: 0, stars: 0, defs: 0, loose: true };
+        groups.push(g);
+      }
+      if (!s2) {
+        s2 = { page: i, title: '—', kids: [], bare: true };
+        g.subs.push(s2);
+      }
+      s2.kids.push({ page: i, title });
     }
-    if (cur) {
-      cur.end = i;
-      cur.marks += book.marksOn(i).length;
-      if (x.tags.has('star')) cur.stars++;
+    if (g) {
+      g.end = i;
+      g.marks += book.marksOn(i).length;
+      if (x.tags.has('star')) g.stars++;
+      if (x.tags.has('def')) g.defs++;
     }
   }
   return groups;
@@ -952,7 +967,7 @@ function renderMap(into, onJump) {
   if (!book || !viewer.pdf) return;
   const groups = buildMapGroups();
   if (!groups.length) {
-    root.append(el('p', { class: 'muted small', style: 'padding:10px', text: 'الخريطة بتتبني لوحدها من الوسوم. وسّم صفحة بـ "عنوان رئيسي" (اضغط 1 على الصفحة) وصفحات تحتها بـ "عنوان جانبي" (اضغط 2) واكتب اسم الصفحة بزرار P.' }));
+    root.append(el('p', { class: 'muted small', style: 'padding:10px', text: 'الخريطة بتتبني لوحدها من الوسوم. وسّم الصفحة: 1 عنوان 1 (مبحث)، 2 عنوان 2 (مطلب)، 3 عنوان 3 (فرع)، 4 تعريف، 5 مهمة. واكتب اسم الصفحة بزرار P.' }));
     return;
   }
   const jump = onJump || ((i) => viewer.goTo(i));
@@ -964,10 +979,16 @@ function renderMap(into, onJump) {
       el('div', { class: 'maphead', onclick: () => jump(g.page) }, el('span', { class: 'mapnum', text: String(gi + 1) }), el('b', { text: g.title }), el('span', { class: 'muted small', text: g.end > g.page ? `ص ${g.page + 1}–${g.end + 1}` : `ص ${g.page + 1}` }))
     );
     const subs = el('div', { class: 'mapsubs' });
-    g.subs.forEach((s, si) => subs.append(el('button', { class: 'mapsub', onclick: () => jump(s.page), title: 'ص ' + (s.page + 1) }, `${gi + 1}.${si + 1} ${s.title}`, el('small', { text: ' ص' + (s.page + 1) }))));
+    g.subs.forEach((s, si) => {
+      if (!s.bare) subs.append(el('button', { class: 'mapsub', onclick: () => jump(s.page), title: 'ص ' + (s.page + 1) }, `${gi + 1}.${si + 1} ${s.title}`, el('small', { text: ' ص' + (s.page + 1) })));
+      s.kids.forEach((k, ki) =>
+        subs.append(el('button', { class: 'mapsub lvl3', onclick: () => jump(k.page), title: 'ص ' + (k.page + 1) }, `${gi + 1}.${si + 1}.${ki + 1} ${k.title}`, el('small', { text: ' ص' + (k.page + 1) })))
+      );
+    });
     if (g.subs.length) card.append(subs);
     const meta = [];
     if (g.marks) meta.push(g.marks + ' تمييز');
+    if (g.defs) meta.push(g.defs + ' تعريف');
     if (g.stars) meta.push('★ ' + g.stars);
     if (meta.length) card.append(el('div', { class: 'muted small', text: meta.join(' · ') }));
     grid.append(card);
@@ -986,12 +1007,16 @@ function mapMarkdown() {
   const L = [`# ${current.name.replace(/\.pdf$/i, '')} — الفهرس`, ''];
   buildMapGroups().forEach((g, gi) => {
     L.push(`${gi + 1}. **${g.title}** (ص ${g.page + 1}${g.end > g.page ? '–' + (g.end + 1) : ''})`);
-    g.subs.forEach((s, si) => L.push(`   ${gi + 1}.${si + 1} ${s.title} (ص ${s.page + 1})`));
+    g.subs.forEach((s, si) => {
+      if (!s.bare) L.push(`   ${gi + 1}.${si + 1} ${s.title} (ص ${s.page + 1})`);
+      s.kids.forEach((k, ki) => L.push(`      ${gi + 1}.${si + 1}.${ki + 1} ${k.title} (ص ${k.page + 1})`));
+    });
   });
   return L.join('\n');
 }
 
 // وسم سريع للصفحة الحالية من لوحة المفاتيح: 1 = رئيسي، 2 = جانبي
+const HEADINGS = ['main', 'sub', 'h3'];
 function quickTag(key) {
   if (!book || !viewer.pdf) return;
   const i = viewer.cur;
@@ -999,14 +1024,15 @@ function quickTag(key) {
   book.remember();
   if (x.tags.has(key)) x.tags.delete(key);
   else {
-    x.tags.delete(key === 'main' ? 'sub' : 'main');
+    if (HEADINGS.includes(key)) HEADINGS.forEach((h) => x.tags.delete(h)); // مستوى عنوان واحد للصفحة
     x.tags.add(key);
   }
   book.setPageInfo(i, x.title, x.comment, x.tags);
   viewer.refreshPage(i);
   updateUndo();
   renderPageList();
-  toast(x.tags.has(key) ? `ص ${i + 1}: ${TAGS[key].label}${x.title ? '' : ' — اضغط P واكتب اسمها'}` : `اتشال وسم "${TAGS[key].label}" من ص ${i + 1}`);
+  const needName = HEADINGS.includes(key) && x.tags.has(key) && !x.title;
+  toast(x.tags.has(key) ? `ص ${i + 1}: ${TAGS[key].label}${needName ? ' — اضغط P واكتب اسمها' : ''}` : `اتشال وسم "${TAGS[key].label}" من ص ${i + 1}`);
 }
 
 function reviewText(pages) {
@@ -1014,7 +1040,7 @@ function reviewText(pages) {
   const row = (i) => {
     const x = book.pageInfo(i);
     const mk = book.marksOn(i).length;
-    const tags = [...x.tags].map((k) => TAGS[k].short).join('، ');
+    const tags = [...x.tags].filter((k) => TAGS[k]).map((k) => TAGS[k].short).join('، ');
     let s = `- صفحة ${i + 1}`;
     if (x.title) s += ` — ${x.title}`;
     if (tags) s += ` [${tags}]`;
@@ -1184,7 +1210,8 @@ function showShortcuts() {
     ['Ctrl + Z / Ctrl + Y', 'تراجع / إعادة'],
     ['F', 'ملء الشاشة (الشريط بينزل لما تحرك الماوس لفوق)'],
     ['Shift + F', 'إخفاء الأدوات فقط (Esc للرجوع)'],
-    ['1 / 2', 'وسم الصفحة الحالية: عنوان رئيسي / جانبي (بيتبني منهم الفهرس في تبويب الخريطة)'],
+    ['1 / 2 / 3', 'وسم الصفحة الحالية: عنوان 1 (مبحث) / عنوان 2 (مطلب) / عنوان 3 (فرع). منهم بتتبني الخريطة'],
+    ['4 / 5', 'وسم الصفحة: تعريف / مهمة'],
     ['Ctrl + عجلة الماوس، Ctrl + (+ / -)', 'تكبير وتصغير'],
     ['Ctrl + 0', 'الرجوع لملاءمة العرض'],
     ['Page Up / Page Down أو Space', 'تمرير صفحة'],
@@ -1291,6 +1318,9 @@ window.addEventListener('keydown', (e) => {
     case 'n': case 'N': $('btnNight').click(); break;
     case '1': quickTag('main'); break;
     case '2': quickTag('sub'); break;
+    case '3': quickTag('h3'); break;
+    case '4': quickTag('def'); break;
+    case '5': quickTag('star'); break;
     case 'f': toggleFullscreen(); break;
     case 'F': setFocus(!document.body.classList.contains('focus')); break;
     case 'Escape': if (document.body.classList.contains('focus')) setFocus(false); else { $('stylePop').hidden = true; $('viewPop').hidden = true; } break;

@@ -7,12 +7,14 @@ export const COLORS = [0xFFFFEB3B, 0xFF4CAF50, 0xFF2196F3, 0xFFE91E63, 0xFFFF980
 export const COLOR_NAMES = ['أصفر', 'أخضر', 'أزرق', 'وردي', 'برتقالي', 'بنفسجي', 'أحمر', 'سماوي'];
 
 export const TAGS = {
-  main: { key: 'main', label: 'عنوان رئيسي', short: 'رئيسي', color: '#B71C1C' },
-  sub: { key: 'sub', label: 'عنوان جانبي', short: 'جانبي', color: '#0D47A1' },
-  ref: { key: 'ref', label: 'صفحة مرجعية', short: 'مرجع', color: '#1B5E20' },
-  star: { key: 'star', label: 'مهمة ★', short: '★ مهمة', color: '#E65100' }
+  main: { key: 'main', label: 'عنوان 1 (مبحث)', short: 'ع١', color: '#B71C1C' },
+  sub: { key: 'sub', label: 'عنوان 2 (مطلب)', short: 'ع٢', color: '#0D47A1' },
+  h3: { key: 'h3', label: 'عنوان 3 (فرع)', short: 'ع٣', color: '#00695C' },
+  def: { key: 'def', label: 'تعريف', short: 'تعريف', color: '#6A1B9A' },
+  star: { key: 'star', label: 'مهمة ★', short: '★ مهمة', color: '#E65100' },
+  ref: { key: 'ref', label: 'مرجع', short: 'مرجع', color: '#455A64' }
 };
-export const TAG_KEYS = ['main', 'sub', 'ref', 'star'];
+export const TAG_KEYS = ['main', 'sub', 'h3', 'def', 'star', 'ref'];
 
 export function rgbOf(c) {
   const u = c >>> 0;
@@ -185,7 +187,7 @@ export class Book {
     if (!q) return true;
     const x = this.pageInfo(p);
     let hay = `${p + 1} صفحة ${p + 1} ${x.title} ${x.comment} `;
-    for (const t of x.tags) hay += `${TAGS[t].label} ${TAGS[t].short} `;
+    for (const t of x.tags) if (TAGS[t]) hay += `${TAGS[t].label} ${TAGS[t].short} `;
     hay = normalizeAr(hay);
     for (const tok of q.split(' ')) {
       if (tok && !hay.includes(tok)) return false;

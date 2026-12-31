@@ -1,6 +1,6 @@
 // عرض الصفحات والتمييز بالماوس. نفس قواعد تطبيق التابلت:
 //  - السحب على الكلام = تمييز، والسحب من مكان فاضي = تحريك الصفحة.
-import { COLORS, TAGS, cssColor, fillOpacity } from './store.js';
+import { COLORS, TAGS, TAG_KEYS, cssColor, fillOpacity } from './store.js';
 import { buildAnalysis, startsOnText, buildMarks } from './analyze.js';
 import { el } from './ui.js';
 
@@ -189,7 +189,7 @@ class PageView {
     const b = this.v.book;
     if (!b || !b.hasInfo(this.i)) return;
     const x = b.pageInfo(this.i);
-    for (const k of ['main', 'sub', 'ref', 'star']) {
+    for (const k of TAG_KEYS) {
       if (x.tags.has(k)) {
         const s = el('span', { text: TAGS[k].short });
         s.style.background = TAGS[k].color;

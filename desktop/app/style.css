@@ -260,3 +260,4 @@ svg.i .f { fill: currentColor; fill-opacity: .16; }
 /* وضع إخفاء الأدوات / ملء الشاشة: الشريط بينزل فوق الصفحة عند حافة الشاشة العلوية */
 body.focus #top { position: fixed; top: 0; inset-inline: 0; z-index: 50; transform: translateY(-110%); transition: transform .16s ease; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
 body.focus.peek #top { transform: none; }
+.mapsub.lvl3 { margin-inline-start: 14px; border-inline-start-color: #00695C; font-size: 12.5px; }
